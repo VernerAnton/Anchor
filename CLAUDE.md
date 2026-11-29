@@ -9,6 +9,8 @@
 > **The path is built to `handover/path.md`** (phase 6, V32) — extend it only as that plan
 > says. **The project tracker and any custom visual identity are later phases.** Don't build
 > toward them; the owner picks which comes next (`handover/build-order.md`).
+>
+> **From 2026-11-29: a week of real use.** Fix what the owner reports; build nothing new.
 
 ## Structure and styling are separate
 

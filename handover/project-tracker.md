@@ -1,6 +1,6 @@
 # Project tracker — a later phase
 
-**Status: parked, by the owner's choice (2026-11).** Get the to-do app running and in daily
+**Status: parked, by the owner's choice (2026-11); confirmed again 2026-11-29 after the path shipped — kept in mind, not started.** Get the to-do app running and in daily
 use first, through phase 5 and the full-day test. Then come back to this. Nothing here is
 built yet, and nothing should be built toward it until it's picked up.
 
