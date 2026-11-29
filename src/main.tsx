@@ -25,6 +25,8 @@ import './styles/components/label-picker.css';
 import './styles/components/labels-screen.css';
 import './styles/components/settings.css';
 import './styles/components/notices.css';
+import './styles/components/path.css';
+import './styles/components/path-run.css';
 
 // `?theme=none` paints with no theme at all — the blank-theme test.
 startTheme();

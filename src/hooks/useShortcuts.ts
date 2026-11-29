@@ -5,6 +5,8 @@ interface Shortcuts {
   onSearch(): void;
   /** `n` — the add-a-task box, from anywhere. */
   onNewTask(): void;
+  /** `p` — today's path. */
+  onPath(): void;
 }
 
 /** Typing into a field must never trigger a shortcut. */
@@ -17,7 +19,7 @@ function typingInto(target: EventTarget | null): boolean {
  * The app's single-key shortcuts. Plain keys only — anything with a modifier
  * belongs to the browser or the system — and never while typing.
  */
-export function useShortcuts({ onSearch, onNewTask }: Shortcuts): void {
+export function useShortcuts({ onSearch, onNewTask, onPath }: Shortcuts): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -28,11 +30,14 @@ export function useShortcuts({ onSearch, onNewTask }: Shortcuts): void {
       } else if (event.key === 'n' || event.key === 'N') {
         event.preventDefault();
         onNewTask();
+      } else if (event.key === 'p' || event.key === 'P') {
+        event.preventDefault();
+        onPath();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onSearch, onNewTask]);
+  }, [onSearch, onNewTask, onPath]);
 }
 
 /**

@@ -70,6 +70,17 @@ A path built for one day, locked in, and run one step at a time. **The plan is i
 
 ---
 
+## Now — a week of real use (decided 2026-11-29)
+
+The owner has parked new development for about a week to use the app for real: the to-do
+side and the path, on their own devices. Only fixes for what that week turns up — bugs and
+annoyances, fixed as they're reported. **No new features in this window**, including the
+project tracker and the visual identity.
+
+When the week is done, ask the owner which of the two below comes next.
+
+---
+
 ## Then
 
 1. **The project tracker** — parked; see `project-tracker.md`.

@@ -45,3 +45,8 @@ export function headingDateLabel(date: string, today: string): string {
 export function dateOfInstant(instant: number): string {
   return todayStr(new Date(instant));
 }
+
+/** Spelled out, never relative: "Sunday 29 Nov". For a heading that already says Today or Tomorrow. */
+export function fullDateLabel(date: string, today: string): string {
+  return `${WEEKDAY_NAMES[weekdayOf(date)]} ${dayOf(date)} ${month(date)}${yearSuffix(date, today)}`;
+}

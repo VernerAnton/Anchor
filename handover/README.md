@@ -37,8 +37,10 @@ and no atmosphere. A custom visual identity comes later, and `styling.md` sets t
 that makes it a one-file change rather than a rewrite. The last attempt failed that test,
 which is most of why we're here.
 
-**No path.** No path mode, no route view, no day timeline, no rest blocks, no wildcards, no
-momentum, no scenic mode. Not even "a small hook for later."
+**No path** — in phases 1–5. No path mode, no route view, no day timeline, no rest blocks,
+no wildcards, no momentum, no scenic mode. Not even "a small hook for later." *(The path was
+then built as phase 6, to the much smaller plan in `path.md`. Wildcards, momentum, scenic
+mode and timelines are still out.)*
 
 ## Reading order
 
@@ -76,7 +78,7 @@ vite.config.ts  PWA/service-worker setup, working — don't rebuild this
   it's the only way to tell at a glance whether a device is on the current build — an
   installed PWA can silently sit on an old one.
 - **Don't design.** If you're choosing a colour or a visual motif, you've left this phase.
-- **Don't build toward the path.**
+- **Don't build past the path's plan** (`path.md`), or toward the project tracker.
 - **Verify in the real app**, at desktop and mobile widths. Screenshots, not assertions.
 - **When something genuinely needs a decision, ask once, then record it** in
   `archive/design/scope-decisions.md` or a new `decisions` note — don't re-ask later.

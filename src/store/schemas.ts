@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Label, Project, Task } from '../types/task';
 import type { Settings } from '../types/settings';
+import type { DayPath } from '../types/path';
 import { PROJECT_COLOR_IDS } from '../types/task';
 
 /**
@@ -67,6 +68,8 @@ export const taskSchema = z
       .catch(null),
     dueDate: z.string().nullable().catch(null),
     recurrence: recurrenceSchema.nullable().catch(null),
+    // Added with the path. Documents written before it read as "none yet".
+    firstMove: z.string().nullable().catch(null),
     completedAt: z.number().nullable().catch(null),
     labelIds: z.array(z.string()).catch([]),
     order: z.number().catch(0),
@@ -121,6 +124,60 @@ export const settingsSchema = z
     updatedAt: z.number().catch(0),
   })
   .passthrough();
+
+/*
+ * A path's steps. A rest step that turns up carrying a `doneAt` (a hand edit,
+ * a buggy build) has it stripped rather than kept: rest is never completable,
+ * and that holds for data read back in as much as for data written.
+ */
+const pathStepSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('task'),
+    id: z.string(),
+    taskId: z.string(),
+    title: z.string().catch(''),
+    doneAt: z.number().nullable().catch(null),
+  }),
+  z.object({
+    kind: z.literal('typed'),
+    id: z.string(),
+    text: z.string().catch(''),
+    doneAt: z.number().nullable().catch(null),
+  }),
+  z.object({
+    kind: z.literal('rest'),
+    id: z.string(),
+    label: z.string().nullable().catch(null),
+    minutes: z.number().positive().nullable().catch(null),
+  }),
+]);
+
+export const dayPathSchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    // One unreadable step is dropped; the rest of the day's path survives.
+    steps: z
+      .array(z.unknown())
+      .catch([])
+      .transform((raw) =>
+        raw.flatMap((step) => {
+          const parsed = pathStepSchema.safeParse(step);
+          return parsed.success ? [parsed.data] : [];
+        }),
+      ),
+    lockedAt: z.number().nullable().catch(null),
+    cursor: z.number().int().nonnegative().catch(0),
+    schemaVersion: z.number().catch(1),
+    version: z.number().catch(0),
+    updatedAt: z.number().catch(0),
+  })
+  .passthrough();
+
+export function parseDayPath(data: unknown, context: string): DayPath | null {
+  const path = parse(dayPathSchema, data, context) as DayPath | null;
+  // The cursor can't point past the end, whatever was stored.
+  return path && { ...path, cursor: Math.min(path.cursor, path.steps.length) };
+}
 
 export function parseLabel(data: unknown, context: string): Label | null {
   return parse(labelSchema, data, context) as Label | null;

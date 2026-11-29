@@ -13,6 +13,9 @@ describe('selection', () => {
       { kind: 'settings' },
       { kind: 'search', query: '' },
       { kind: 'search', query: 'call the bank / 50%' },
+      { kind: 'path', day: 'today' },
+      { kind: 'path', day: 'tomorrow' },
+      { kind: 'run' },
     ] as const) {
       expect(parseHash(selectionHref(s))).toEqual(s);
     }

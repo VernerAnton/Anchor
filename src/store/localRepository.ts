@@ -3,13 +3,15 @@ import {
   labelDoc,
   labelsCollection,
   localKey,
+  pathDoc,
+  pathsCollection,
   projectDoc,
   projectsCollection,
   settingsDoc,
   taskDoc,
   tasksCollection,
 } from './keys';
-import { parseLabel, parseProject, parseSettings, parseTask } from './schemas';
+import { parseDayPath, parseLabel, parseProject, parseSettings, parseTask } from './schemas';
 
 /**
  * localStorage behind the Firestore-shaped interface. A complete mode of the
@@ -102,6 +104,7 @@ export function createLocalRepository(userId: string): AnchorRepository {
   const tasksPrefix = `${localKey(tasksCollection(userId))}:`;
   const projectsPrefix = `${localKey(projectsCollection(userId))}:`;
   const labelsPrefix = `${localKey(labelsCollection(userId))}:`;
+  const pathsPrefix = `${localKey(pathsCollection(userId))}:`;
   const settingsKey = localKey(settingsDoc(userId));
   const readSettings = () => {
     const raw = readJson(settingsKey);
@@ -169,6 +172,25 @@ export function createLocalRepository(userId: string): AnchorRepository {
 
     async deleteLabel(id) {
       remove(localKey(labelDoc(userId, id)));
+    },
+
+    async getPaths() {
+      return scanAll(pathsPrefix, parseDayPath);
+    },
+
+    subscribePaths(cb) {
+      return watch(
+        (changed) => changed.startsWith(pathsPrefix),
+        () => cb(scanAll(pathsPrefix, parseDayPath)),
+      );
+    },
+
+    async savePath(path) {
+      writeVersioned(localKey(pathDoc(userId, path.date)), path);
+    },
+
+    async deletePath(date) {
+      remove(localKey(pathDoc(userId, date)));
     },
 
     async getSettings() {

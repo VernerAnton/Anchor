@@ -38,6 +38,8 @@ export interface SidebarModel {
   manageLabels: { href: string; current: boolean };
   settings: { href: string; current: boolean };
   search: { href: string; current: boolean };
+  /** Building or running a day's path. */
+  path: { href: string; current: boolean };
 }
 
 const VIEWS: { selection: ListSelection; label: string }[] = [
@@ -84,5 +86,9 @@ export function sidebarModel(
     manageLabels: { href: selectionHref({ kind: 'labels' }), current: current.kind === 'labels' },
     settings: { href: selectionHref({ kind: 'settings' }), current: current.kind === 'settings' },
     search: { href: selectionHref({ kind: 'search', query: '' }), current: current.kind === 'search' },
+    path: {
+      href: selectionHref({ kind: 'path', day: 'today' }),
+      current: current.kind === 'path' || current.kind === 'run',
+    },
   };
 }

@@ -24,11 +24,12 @@ interface Props {
 const SHORTCUTS: [string[], string][] = [
   [['n'], 'Add a task'],
   [['/'], 'Search'],
+  [['p'], 'Today’s path'],
   [['↑', '↓'], 'Move between tasks'],
   [['Home', 'End'], 'First or last task'],
   [['Enter'], 'Open the task'],
   [['Space'], 'Tick or untick it, when its box is focused'],
-  [['Esc'], 'Close the task or the menu'],
+  [['Esc'], 'Close the task or the menu, or leave a running path'],
 ];
 
 const THEMES: { id: ThemePreference; label: string }[] = [

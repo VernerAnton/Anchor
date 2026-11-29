@@ -16,6 +16,7 @@ function task(overrides: Partial<Task> = {}): Task {
     priority: null,
     dueDate: null,
     recurrence: null,
+    firstMove: null,
     completedAt: null,
     order: n,
     archived: false,

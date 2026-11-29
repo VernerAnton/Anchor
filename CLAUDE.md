@@ -1,14 +1,16 @@
 # Anchor — standing rules
 
-> **Current phase: building the to-do app, from scratch, on default styling.**
+> **Built so far: the to-do app (phases 1–5) and the path (phase 6), on default styling.**
 > Read `handover/README.md` before starting work.
 >
 > `src/` was cleared deliberately. The previous implementation is in `archive/` as a parts
 > bin — excluded from the build, there to copy from, not to restore.
 >
-> **The path view and any custom visual identity are later phases.** Don't build toward
-> them. The path's plan — redesigned November 2026 — is `handover/path.md`; it is phase 6,
-> built after phase 5.
+> **The path is built to `handover/path.md`** (phase 6, V32) — extend it only as that plan
+> says. **The project tracker and any custom visual identity are later phases.** Don't build
+> toward them; the owner picks which comes next (`handover/build-order.md`).
+>
+> **From 2026-11-29: a week of real use.** Fix what the owner reports; build nothing new.
 
 ## Structure and styling are separate
 
@@ -84,5 +86,6 @@ Enforced, not aspirational:
 - Verify with the real app, not by assertion. Screenshots at desktop and mobile widths.
 - Desktop layout first, collapsing to mobile.
 - **If you find yourself choosing a colour or a visual motif, you have left this phase.**
-- **If you find yourself building toward the path, stop** — including "just a small hook
-  for later".
+- **If you find yourself building past the path's plan, stop** — clock times, presets,
+  weekly patterns and wildcards were left out of `handover/path.md` on purpose. Same for
+  the project tracker: not even "just a small hook for later".
