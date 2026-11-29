@@ -484,6 +484,8 @@ export interface TaskDetailModel {
   id: string;
   title: string;
   notes: string;
+  /** The smallest start, shown large when the task comes up on a path. */
+  firstMove: string;
   status: TaskStatus;
   /** "Completed Wed 23 Sep", or nothing while it's open. */
   completedLabel: string | null;
@@ -523,6 +525,7 @@ export function taskDetail(input: Omit<ViewInput, 'selection'>, id: string | nul
     id: task.id,
     title: task.title,
     notes: task.notes ?? '',
+    firstMove: task.firstMove ?? '',
     status: taskStatus(task),
     completedLabel:
       task.completedAt === null

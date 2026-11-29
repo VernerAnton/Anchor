@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { repository } from '../store';
 import type { Label, Project, Task } from '../types/task';
 import type { Settings } from '../types/settings';
+import type { DayPath } from '../types/path';
 
 /**
  * The app's window onto the store: live subscriptions, rendered directly.
@@ -27,6 +28,12 @@ export function useLabels(): Label[] | null {
   const [labels, setLabels] = useState<Label[] | null>(null);
   useEffect(() => repository.subscribeLabels(setLabels), []);
   return labels;
+}
+
+export function usePaths(): DayPath[] | null {
+  const [paths, setPaths] = useState<DayPath[] | null>(null);
+  useEffect(() => repository.subscribePaths(setPaths), []);
+  return paths;
 }
 
 /**

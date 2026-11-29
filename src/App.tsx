@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectColor, Recurrence } from './types/task';
 import type { ViewOptions } from './types/settings';
-import { useLabels, useProjects, useSettings, useTasks } from './hooks/useStore';
+import { useLabels, usePaths, useProjects, useSettings, useTasks } from './hooks/useStore';
 import { useNarrowLayout } from './hooks/useNarrowLayout';
 import { useFocusAfterRender } from './hooks/useFocusAfterRender';
 import { useSelection } from './hooks/useSelection';
@@ -13,6 +13,19 @@ import { moveAmongRows, useShortcuts } from './hooks/useShortcuts';
 import { useBackToClose } from './hooks/useBackToClose';
 import { buildList, completionNotice, focusAfterToggle, labelsScreen, taskDetail } from './lib/views';
 import { searchTasks } from './lib/search';
+import {
+  builderModel,
+  dateFor,
+  dayTaskIds,
+  isFinished,
+  nextSuggestion,
+  pathRecords,
+  pathTotals,
+  runModel,
+  type PathInput,
+} from './lib/path';
+import { fullDateLabel } from './lib/dateLabels';
+import type { DayPath } from './types/path';
 import { sidebarModel } from './lib/sidebar';
 import { projectEditorModel } from './lib/projects';
 import { isListSelection, selectionHref, viewKey } from './lib/selection';
@@ -32,6 +45,9 @@ import { Notice, type NoticeModel } from './components/Notice';
 import { SettingsScreen } from './components/SettingsScreen';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { SampleNotice } from './components/SampleNotice';
+import { PathScreen } from './components/PathScreen';
+import { RunScreen } from './components/RunScreen';
+import { PathNotice } from './components/PathNotice';
 
 const BUILD = buildInfo();
 
@@ -47,6 +63,8 @@ const FALLBACK_TITLES = {
   labels: 'Labels',
   settings: 'Settings',
   search: 'Search',
+  path: 'Path',
+  run: 'Path',
 };
 
 /** A write the cloud refused after this device had already shown it. Plain, and says what to do. */
@@ -66,6 +84,7 @@ export function App() {
   const projects = useProjects();
   const labels = useLabels();
   const settings = useSettings();
+  const paths = usePaths();
   const today = useToday();
   const syncStatus = useSyncStatus();
   const update = useAppUpdate();
@@ -78,6 +97,8 @@ export function App() {
   const [editingProject, setEditingProject] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeModel | null>(null);
+  /** After Done on a path step, briefly: what was done, and how to put it back. */
+  const [stepUndo, setStepUndo] = useState<{ undo: actions.StepDoneUndo; text: string } | null>(null);
 
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
@@ -120,6 +141,61 @@ export function App() {
         : searchTasks({ tasks: tasks ?? [], projects: projects ?? [], labels: labels ?? [], today }, searchQuery),
     [searchQuery, tasks, projects, labels, today],
   );
+
+  // ── The path ──
+  const pathInput = useMemo<PathInput>(
+    () => ({ tasks: tasks ?? [], projects: projects ?? [], labels: labels ?? [], settings: settings ?? null, today }),
+    [tasks, projects, labels, settings, today],
+  );
+  const pathFor = useCallback(
+    (date: string): DayPath | null => paths?.find((path) => path.date === date) ?? null,
+    [paths],
+  );
+  const todayPath = pathFor(today);
+  const pathDay = selection.kind === 'path' ? selection.day : null;
+  const pathsLoaded = loaded && paths !== null;
+  const builder = useMemo(
+    () => (pathDay && pathsLoaded ? builderModel(pathDay, pathFor(dateFor(pathDay, today)), pathInput) : null),
+    [pathDay, pathsLoaded, pathFor, today, pathInput],
+  );
+  const records = useMemo(() => pathRecords(paths ?? [], today), [paths, today]);
+  const totals = useMemo(() => pathTotals(paths ?? []), [paths]);
+  const running = selection.kind === 'run';
+  /*
+   * "Lock in and start" writes the lock and opens the run in the same moment.
+   * With cloud sync the lock comes back through the subscription a beat later,
+   * so the run trusts the lock it just asked for until the store confirms it —
+   * otherwise it sees an unlocked path and sends you back to building.
+   */
+  const [lockingDate, setLockingDate] = useState<string | null>(null);
+  const todayLocked = todayPath !== null && (todayPath.lockedAt !== null || lockingDate === today);
+  useEffect(() => {
+    if (lockingDate !== null && todayPath?.lockedAt != null) setLockingDate(null);
+  }, [lockingDate, todayPath]);
+  const run = useMemo(
+    () => (running && pathsLoaded && todayPath && todayLocked ? runModel(todayPath, tasks, today) : null),
+    [running, pathsLoaded, todayPath, todayLocked, tasks, today],
+  );
+  const suggestion = useMemo(
+    () => (run && run.current === null && todayPath ? nextSuggestion(todayPath, pathInput) : null),
+    [run, todayPath, pathInput],
+  );
+  // Today's path, locked in with a step still to come: Today offers the way back in.
+  const pathWaiting =
+    todayPath !== null && todayPath.lockedAt !== null && todayPath.steps.length > 0 && !isFinished(todayPath);
+
+  // Only a locked-in path for today can run. Anything else — a new day, a
+  // path cleared on another device — goes back to building.
+  useEffect(() => {
+    if (running && pathsLoaded && !todayLocked) navigate({ kind: 'path', day: 'today' }, true);
+  }, [running, pathsLoaded, todayLocked, navigate]);
+
+  // The run is the whole screen: nothing else stays open behind it.
+  useEffect(() => {
+    if (!running) return;
+    setSelectedId(null);
+    setDrawerOpen(false);
+  }, [running]);
 
   // A project or label that no longer exists isn't a place to be; fall back to Today.
   useEffect(() => {
@@ -407,6 +483,68 @@ export function App() {
     }
   }, [tasks, projects, labels, report]);
 
+  // ── Paths ──
+
+  /** Runs an action against the path being built, if it exists. */
+  const withBuilderPath = useCallback(
+    (act: (path: DayPath) => Promise<unknown>) => {
+      const path = builder ? pathFor(builder.date) : null;
+      if (path) void report(act(path));
+    },
+    [builder, pathFor, report],
+  );
+
+  const onStartPath = useCallback(() => {
+    if (!builder || !tasks) return;
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const from = dayTaskIds(builder.day, pathInput).flatMap((id) => byId.get(id) ?? []);
+    void report(actions.startPath(builder.date, from));
+  }, [builder, tasks, pathInput, report]);
+
+  const onLockPath = useCallback(() => {
+    if (!builder) return;
+    withBuilderPath((path) => actions.lockInPath(path));
+    if (builder.day === 'today') {
+      setLockingDate(builder.date);
+      navigate({ kind: 'run' });
+    }
+  }, [builder, withBuilderPath, navigate]);
+
+  const leavePath = useCallback(() => {
+    setStepUndo(null);
+    navigate({ kind: 'today' });
+  }, [navigate]);
+
+  const onStepDone = useCallback(() => {
+    if (!todayPath || !tasks || !run?.current) return;
+    const text = `Done: ${run.current.title}.`;
+    void report(actions.pathStepDone(todayPath, tasks)).then((undo) => {
+      if (undo) setStepUndo({ undo, text });
+    });
+  }, [todayPath, tasks, run, report]);
+
+  const onPassStep = useCallback(() => {
+    if (!todayPath) return;
+    setStepUndo(null);
+    void report(actions.passPathStep(todayPath));
+  }, [todayPath, report]);
+
+  const onUndoStep = useCallback(() => {
+    if (!stepUndo || !todayPath) return;
+    const taskNow = stepUndo.undo.task ? tasksRef.current?.find((t) => t.id === stepUndo.undo.task!.id) : undefined;
+    void report(actions.undoPathStep(stepUndo.undo, todayPath, taskNow));
+    setStepUndo(null);
+  }, [stepUndo, todayPath, report]);
+
+  const onOpenFromPath = useCallback(
+    (id: string) => {
+      setStepUndo(null);
+      navigate({ kind: 'today' });
+      setSelectedId(id);
+    },
+    [navigate],
+  );
+
   // ── The drawer ──
 
   const closeDrawer = useCallback(() => {
@@ -435,17 +573,23 @@ export function App() {
   }, [drawerOpen, detail, closeDrawer, closeDetail]);
 
   // `/` goes to Search; `n` goes to the add-a-task box — on Today if this view has none.
+  // None of them reach into a running path: it has the whole screen and its own keys.
   useShortcuts({
     onSearch: useCallback(() => {
+      if (running) return;
       if (selection.kind === 'search') document.getElementById('search-query')?.focus();
       else navigate({ kind: 'search', query: '' });
-    }, [selection, navigate]),
+    }, [running, selection, navigate]),
+    onPath: useCallback(() => {
+      if (!running) navigate({ kind: 'path', day: 'today' });
+    }, [running, navigate]),
     onNewTask: useCallback(() => {
+      if (running) return;
       setSelectedId(null);
       setDrawerOpen(false);
       if (!document.getElementById('quick-add-title')) navigate({ kind: 'today' });
       focusAfterRender(() => document.getElementById('quick-add-title'));
-    }, [navigate, focusAfterRender]),
+    }, [running, navigate, focusAfterRender]),
   });
 
   /*
@@ -459,7 +603,8 @@ export function App() {
   useEffect(() => {
     if (lastView.current === viewKeyNow) return;
     lastView.current = viewKeyNow;
-    if (selection.kind === 'search') return; // Search focuses its own box.
+    // Search focuses its own box; a running path focuses its step.
+    if (selection.kind === 'search' || selection.kind === 'run') return;
     const active = document.activeElement;
     const adrift = !active || active === document.body || !!active.closest('#sidebar');
     if (adrift) listHeadingRef.current?.focus();
@@ -472,6 +617,23 @@ export function App() {
   useBackToClose(drawerShown, closeDrawer, 'drawer');
   useBackToClose(overlayShown, closeDetail, 'detail');
   const openMenu = narrow ? () => setDrawerOpen(true) : null;
+
+  if (run) {
+    return (
+      <RunScreen
+        run={run}
+        dateLabel={fullDateLabel(today, today)}
+        undoText={stepUndo?.text ?? null}
+        suggestion={suggestion}
+        onDone={onStepDone}
+        onNotNow={onPassStep}
+        onContinue={onPassStep}
+        onUndo={onUndoStep}
+        onLeave={leavePath}
+        onOpenTask={onOpenFromPath}
+      />
+    );
+  }
 
   return (
     <div className="app">
@@ -512,6 +674,28 @@ export function App() {
             onQuery={(query) => navigate({ kind: 'search', query }, true)}
             onToggle={onToggle}
             onOpen={setSelectedId}
+          />
+        ) : builder ? (
+          <PathScreen
+            model={builder}
+            records={records}
+            totals={totals}
+            onOpenMenu={openMenu}
+            menuButtonRef={menuButtonRef}
+            headingRef={listHeadingRef}
+            onStart={onStartPath}
+            onAddTask={(taskId) => {
+              const task = findTask(taskId);
+              if (task) withBuilderPath((path) => actions.addTaskStep(path, task));
+            }}
+            onAddTyped={(text) => withBuilderPath((path) => actions.addTypedStep(path, text))}
+            onAddRest={(label, minutes) => withBuilderPath((path) => actions.addRestStep(path, label, minutes))}
+            onMove={(stepId, delta) => withBuilderPath((path) => actions.moveStep(path, stepId, delta))}
+            onRemove={(stepId) => withBuilderPath((path) => actions.removeStep(path, stepId))}
+            onFirstMove={(taskId, firstMove) => withTask(taskId, (task) => actions.setFirstMove(task, firstMove))}
+            onLock={onLockPath}
+            onRun={() => navigate({ kind: 'run' })}
+            onClear={() => withBuilderPath((path) => actions.clearPath(path))}
           />
         ) : selection.kind === 'settings' ? (
           <SettingsScreen
@@ -554,10 +738,12 @@ export function App() {
             menuButtonRef={menuButtonRef}
             headingRef={listHeadingRef}
             notices={
-              sampleCount > 0 &&
-              !samplesHidden && (
-                <SampleNotice onClear={onClearSamples} onHide={() => setSamplesHidden(true)} />
-              )
+              <>
+                {selection.kind === 'today' && pathWaiting && <PathNotice started={todayPath.cursor > 0} />}
+                {sampleCount > 0 && !samplesHidden && (
+                  <SampleNotice onClear={onClearSamples} onHide={() => setSamplesHidden(true)} />
+                )}
+              </>
             }
             headerActions={
               projectModel && (

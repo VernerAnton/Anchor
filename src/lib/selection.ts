@@ -1,3 +1,5 @@
+import type { PathDay } from '../types/path';
+
 /**
  * Which list is on screen, and how that's written in the URL.
  *
@@ -17,16 +19,22 @@ export type Selection =
   /** Sync, appearance, sample tasks, version. Not a task list. */
   | { kind: 'settings' }
   /** Search titles and notes. The query lives in the URL, so Back returns to it. */
-  | { kind: 'search'; query: string };
+  | { kind: 'search'; query: string }
+  /** Building a day's path. */
+  | { kind: 'path'; day: PathDay }
+  /** Running today's path, full screen. In the URL so a reload lands on the same step. */
+  | { kind: 'run' };
 
 /** Selections that show a task list. */
 export type ListSelection = Exclude<
   Selection,
-  { kind: 'labels' } | { kind: 'settings' } | { kind: 'search' }
+  { kind: 'labels' } | { kind: 'settings' } | { kind: 'search' } | { kind: 'path' } | { kind: 'run' }
 >;
 
+const LIST_KINDS: ReadonlySet<Selection['kind']> = new Set(['today', 'upcoming', 'all', 'project', 'label']);
+
 export function isListSelection(selection: Selection): selection is ListSelection {
-  return selection.kind !== 'labels' && selection.kind !== 'settings' && selection.kind !== 'search';
+  return LIST_KINDS.has(selection.kind);
 }
 
 export const DEFAULT_SELECTION: Selection = { kind: 'today' };
@@ -39,6 +47,9 @@ export function parseHash(hash: string): Selection {
   if (path === 'labels') return { kind: 'labels' };
   if (path === 'settings') return { kind: 'settings' };
   if (path === 'search') return { kind: 'search', query: '' };
+  if (path === 'path') return { kind: 'path', day: 'today' };
+  if (path === 'path/tomorrow') return { kind: 'path', day: 'tomorrow' };
+  if (path === 'path/run') return { kind: 'run' };
   const search = /^search\/(.*)$/.exec(path);
   if (search) return { kind: 'search', query: safeDecode(search[1] ?? '') };
   const project = /^project\/(.+)$/.exec(path);
@@ -63,6 +74,8 @@ export function selectionHref(selection: Selection): string {
   if (selection.kind === 'search') {
     return selection.query ? `#search/${encodeURIComponent(selection.query)}` : '#search';
   }
+  if (selection.kind === 'path') return selection.day === 'tomorrow' ? '#path/tomorrow' : '#path';
+  if (selection.kind === 'run') return '#path/run';
   return `#${selection.kind}`;
 }
 

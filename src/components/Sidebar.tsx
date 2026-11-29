@@ -20,7 +20,7 @@ function Count({ count }: { count: number }) {
 
 /** Navigation: the views, the projects, and the build stamp. */
 export function Sidebar({ build, model, syncText, drawer, closeRef, onClose, onCreateProject }: Props) {
-  const { views, projects, archived, labels, manageLabels, settings, search } = model;
+  const { views, projects, archived, labels, manageLabels, settings, search, path } = model;
   const classes = ['sidebar'];
   if (drawer) classes.push('sidebar--drawer');
 
@@ -60,6 +60,17 @@ export function Sidebar({ build, model, syncText, drawer, closeRef, onClose, onC
             </a>
           </li>
         ))}
+        <li>
+          <a
+            className="nav-list__link"
+            href={path.href}
+            aria-current={path.current ? 'page' : undefined}
+            aria-keyshortcuts="p"
+            onClick={onClose}
+          >
+            <span className="nav-list__label">Path</span>
+          </a>
+        </li>
       </ul>
 
       <section className="sidebar__projects" aria-labelledby="projects-heading">

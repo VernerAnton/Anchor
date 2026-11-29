@@ -13,13 +13,15 @@ import type { AnchorRepository, SyncStatus, Unsubscribe } from './repository';
 import {
   labelDoc,
   labelsCollection,
+  pathDoc,
+  pathsCollection,
   projectDoc,
   projectsCollection,
   settingsDoc,
   taskDoc,
   tasksCollection,
 } from './keys';
-import { parseLabel, parseProject, parseSettings, parseTask } from './schemas';
+import { parseDayPath, parseLabel, parseProject, parseSettings, parseTask } from './schemas';
 import { createDb } from './firebase';
 
 /**
@@ -96,7 +98,7 @@ export function createFirestoreRepository(syncKey: string): AnchorRepository {
    * is small enough to hold entirely, and holding it is what lets the views
    * filter and group without a round trip.
    */
-  const subscribeCollection = <T extends { id: string; version: number }>(
+  const subscribeCollection = <T extends { version: number }>(
     segments: string[],
     parseFn: (data: unknown, context: string) => T | null,
     cb: (items: T[]) => void,
@@ -168,6 +170,11 @@ export function createFirestoreRepository(syncKey: string): AnchorRepository {
     subscribeLabels: (cb) => subscribeCollection(labelsCollection(syncKey), parseLabel, cb),
     saveLabel: (label) => save(labelDoc(syncKey, label.id), label),
     deleteLabel: (id) => remove(labelDoc(syncKey, id)),
+
+    getPaths: () => readCollection(pathsCollection(syncKey), parseDayPath),
+    subscribePaths: (cb) => subscribeCollection(pathsCollection(syncKey), parseDayPath, cb),
+    savePath: (path) => save(pathDoc(syncKey, path.date), path),
+    deletePath: (date) => remove(pathDoc(syncKey, date)),
 
     async getSettings() {
       const snap = await getDocFromServer(ref(settingsDoc(syncKey)));

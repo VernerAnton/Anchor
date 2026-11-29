@@ -7,6 +7,7 @@ import { RecurrenceEditor } from './RecurrenceEditor';
 export interface TaskChanges {
   title?: string;
   notes?: string | null;
+  firstMove?: string | null;
   dueDate?: string | null;
   priority?: Priority | null;
 }
@@ -82,6 +83,7 @@ export function DetailPanel({
   const keepRef = useRef<HTMLButtonElement>(null);
   const title = useDraft(detail.title);
   const notes = useDraft(detail.notes);
+  const firstMove = useDraft(detail.firstMove);
   const done = detail.status === 'done';
   const subtaskCount = detail.subtasks?.length ?? 0;
 
@@ -106,12 +108,19 @@ export function DetailPanel({
     if (value !== (detail.notes === '' ? null : detail.notes)) onUpdate(detail.id, { notes: value });
   };
 
+  const saveFirstMove = () => {
+    firstMove.onBlurDone();
+    const value = firstMove.draft.trim() === '' ? null : firstMove.draft.trim();
+    if (value !== (detail.firstMove === '' ? null : detail.firstMove)) onUpdate(detail.id, { firstMove: value });
+  };
+
   // Closing the panel mid-edit (Escape, or opening another task) removes the
   // field without a reliable blur. Whatever was typed is saved on the way out.
   const pendingSaves = useRef<() => void>(() => {});
   pendingSaves.current = () => {
     if (title.isEditing()) saveTitle();
     if (notes.isEditing()) saveNotes();
+    if (firstMove.isEditing()) saveFirstMove();
   };
   useEffect(() => () => pendingSaves.current(), []);
 
@@ -312,6 +321,29 @@ export function DetailPanel({
         onAddExisting={(labelId) => onAddLabel(detail.id, labelId)}
         onRemove={(labelId) => onRemoveLabel(detail.id, labelId)}
       />
+
+      <div className="field">
+        <label className="field__label" htmlFor="detail-first-move">
+          First move
+        </label>
+        <input
+          id="detail-first-move"
+          className="text-input"
+          type="text"
+          autoComplete="off"
+          aria-describedby="detail-first-move-hint"
+          value={firstMove.draft}
+          onFocus={firstMove.onFocus}
+          onChange={(event) => firstMove.setDraft(event.target.value)}
+          onBlur={saveFirstMove}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+        />
+        <p id="detail-first-move-hint" className="field__hint">
+          The smallest way to start. Shown large when this task comes up on a path.
+        </p>
+      </div>
 
       <div className="field">
         <label className="field__label" htmlFor="detail-notes">

@@ -1,5 +1,6 @@
 import type { Label, Project, Task } from '../types/task';
 import type { Settings } from '../types/settings';
+import type { DayPath } from '../types/path';
 
 export type Unsubscribe = () => void;
 
@@ -53,6 +54,12 @@ export interface AnchorRepository {
   subscribeLabels(cb: (labels: Label[]) => void): Unsubscribe;
   saveLabel(label: Label): Promise<void>;
   deleteLabel(id: string): Promise<void>;
+
+  /** Paths, one per date. Small documents, and every one is the record of its day. */
+  getPaths(): Promise<DayPath[]>;
+  subscribePaths(cb: (paths: DayPath[]) => void): Unsubscribe;
+  savePath(path: DayPath): Promise<void>;
+  deletePath(date: string): Promise<void>;
 
   getSettings(): Promise<Settings | null>;
   subscribeSettings(cb: (settings: Settings | null) => void): Unsubscribe;

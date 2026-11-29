@@ -5,8 +5,7 @@ pattern, four-week builder, day editor with drag between columns, wildcards, clo
 route — see `archive/design/scope-decisions.md` and `types/path.ts` in the archive). That
 design is superseded, not deferred. Build this.
 
-**Comes after phase 5.** Until phase 5 is done, CLAUDE.md's rule stands: don't build toward
-the path.
+**Built as phase 6 (V32).** What was decided while building it is in `progress.md`.
 
 ---
 

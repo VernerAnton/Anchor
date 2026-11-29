@@ -96,7 +96,8 @@ export function sampleTasks(today: string, now: number): Task[] {
       title: 'Deep study block',
       projectId: p('study'),
       priority: 1,
-      notes: 'Open the file and write one sentence. The rest follows.',
+      notes: 'Notes are in the study folder.',
+      firstMove: 'Open the file and write one sentence.',
       labelIds: l('computer'),
       recurrence: rule({ freq: 'weekly', weekdays: WEEKDAYS, count: 'weeks' }, today),
     },
@@ -164,6 +165,7 @@ export function sampleTasks(today: string, now: number): Task[] {
     const recurrence = spec.recurrence ?? null;
     return {
       notes: null,
+      firstMove: null,
       projectId: null,
       parentId: null,
       priority: null,

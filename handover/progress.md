@@ -247,3 +247,65 @@ insets as 0); the owner's full day of real use, which is this phase's "done when
 
 **Still open for the owner:** should a repeating task's finished subtasks reset when it moves
 to its next date? Currently they stay ticked.
+
+## Phase 6 — The path (V32)
+
+**Shipped:** the path as planned in `path.md`. Sidebar "Path" (or `p`) → build today's or
+tomorrow's path → lock in → run it full screen (`#path/run`).
+
+- **Building** starts from the day's open tasks in the order you've arranged them (Today's
+  list and its sort for today; tomorrow's section of Upcoming for tomorrow). Top-level tasks
+  only — subtasks travel with their task. Then add a task (the day's first, then the rest of
+  the library), a typed step, or a rest with optional minutes; move steps Up/Down; take them
+  out. Done steps can be moved but not taken out — they're the record.
+- **First move** lives on the task (`firstMove`, explicit `null`, `.catch(null)` for older
+  documents). Editable from the builder ("Add a first move") and the task panel.
+- **Lock in and start** for today; **Lock in** for tomorrow ("It runs tomorrow"). A locked
+  path stays editable. Clearing a path is offered only while nothing on it is done.
+- **Running:** the step large, its first move under it, Done / Not now; rest shows Continue
+  and never Done (enforced in the type: `doneAt?: never`, and stripped from stored rest steps
+  on read). "Then" lists what's ahead; "Done" recedes to the bottom. Steps passed with Not
+  now are never shown again in the run and never counted. Undo after Done puts back both the
+  step and the task. Leave (or Esc) any time; Today shows "Today's path is locked in —
+  Resume". At the end: "That's the path", plus the next open task from Today if there's one
+  the path didn't hold.
+- **Ticking:** Done ticks the real task once. Not if it's already done (ticked in Today or
+  elsewhere — the run says so and Done just moves on), and not if a repeat has already moved
+  past the path's day, which would otherwise push it a second occurrence ahead.
+- **Record:** a past day's path is read-only; "Earlier paths" lists each day's *done* steps
+  only, and days with nothing done don't appear. Totals: paths locked in, steps done — both
+  only go up. No "3 of 5" anywhere.
+
+**Decisions made while building:**
+
+- **The cursor is a lower bound.** The current step is the first not-done step at or after
+  it, so editing a running path can never re-offer a done step. Before the run starts, the
+  first step is always the one that's up; after, the cursor follows the step that was up.
+- **Titles:** a task step shows the live task title while its day is today or ahead, and the
+  snapshot once the day has gone by (refreshed at Done, so the record says what was done).
+- **The rest countdown starts when the rest comes up on screen** and isn't stored; a reload
+  restarts it. At zero the words change ("Time's up. Continue when you're ready.") — no sound.
+- **Leaving goes to Today**, which carries the way back in.
+- **Paths are stored one document per date** (`v3-paths/YYYY-MM-DD`), Zod-validated and
+  version-guarded like everything else, and pushed on first connect with the rest.
+
+**Verified in the real app** (production build, Chromium, desktop 1280 and iPhone 13): build
+from Today, add typed / rest / backlog task, reorder, take out, first move; lock in and start;
+Done ticks the task and Undo reopens it; Not now leaves the stored steps byte-identical and
+only moves the cursor; rest has no Done and counts down; reload lands on the same step;
+Leave → Today notice → Resume; Esc leaves; walk to the end; build and lock tomorrow; with the
+clock a day on, tomorrow's path is today's and yesterday's shows only what was done. Against
+the Firestore emulator: built on a "laptop" profile, run on a "phone" profile — Done on the
+phone moved the laptop to the next step in about 0.1 s, and a reload landed on it. Blank
+theme (`?theme=none`), desktop and phone, on the builder and the run screen: everything
+present and usable.
+
+**Bugs found by testing, fixed:**
+
+- A step moved to the top before locking was skipped by the run — the cursor followed the
+  old first step. Before a run starts, the cursor now stays at the top.
+- With cloud sync, "Lock in and start" bounced back to the builder: the run opened before
+  the lock came back through the subscription. The run now trusts a lock it just asked for.
+
+**For the owner:** use it for a real morning, ideally built the night before on the laptop
+and run on the phone, and say what grates.

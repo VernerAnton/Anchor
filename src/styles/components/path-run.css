@@ -1,0 +1,178 @@
+/*
+ * Running a path: the whole screen at every width, one step at a time.
+ * Full height, opaque under the blank theme too (the Canvas fallback is the
+ * browser's, not a theme's), with the device's notch and home bar kept clear.
+ */
+
+.path-run {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding:
+    calc(var(--space-3) + env(safe-area-inset-top))
+    calc(var(--space-4) + env(safe-area-inset-right))
+    calc(var(--space-6) + env(safe-area-inset-bottom))
+    calc(var(--space-4) + env(safe-area-inset-left));
+  background-color: var(--surface-page, Canvas);
+}
+
+.path-run__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.path-run__date {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.path-run__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding-top: var(--space-8);
+}
+
+.path-run__undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-style: solid;
+  border-width: var(--border-width);
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-raised);
+}
+
+.path-run__undo-text {
+  font-size: var(--text-sm);
+}
+
+/* The step that's up. */
+.path-run__step {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.path-run__kind {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.path-run__title {
+  font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
+}
+
+.path-run__first-move {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-sunken);
+}
+
+.path-run__first-move-label {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.path-run__first-move-text {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.path-run__note {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.path-run__countdown {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.path-run__countdown--over {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+}
+
+.path-run__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Big, thumb-sized: these are the whole interface while running. */
+.path-run__action {
+  flex: 1;
+  min-width: calc(var(--space-8) * 4);
+  min-height: calc(var(--tap-target) * 1.25);
+  font-size: var(--text-md);
+}
+
+.path-run__next {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.path-run__next-text {
+  color: var(--text-secondary);
+}
+
+.path-run__next-title {
+  color: var(--text-primary);
+  font-weight: var(--weight-medium);
+}
+
+/* What's ahead, small; what's done, receding. */
+.path-run__list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.path-run__list-heading {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.path-run__items {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.path-run__item-detail {
+  color: var(--text-muted);
+}
+
+.path-run__list--done .path-run__items {
+  color: var(--text-muted);
+}
+
+@media (pointer: fine) {
+  .path-run__action {
+    min-height: var(--tap-target);
+  }
+}

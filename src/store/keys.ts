@@ -42,6 +42,15 @@ export function labelDoc(userId: string, id: string): string[] {
   return [...labelsCollection(userId), id];
 }
 
+/** One document per day, keyed by its date: `v3-paths/2026-11-29`. */
+export function pathsCollection(userId: string): string[] {
+  return ['users', userId, 'v3-paths'];
+}
+
+export function pathDoc(userId: string, date: string): string[] {
+  return [...pathsCollection(userId), date];
+}
+
 export function settingsDoc(userId: string): string[] {
   return ['users', userId, 'v3-settings', 'app'];
 }

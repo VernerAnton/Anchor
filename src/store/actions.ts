@@ -1,4 +1,7 @@
 import type { Label, Priority, Project, ProjectColor, Recurrence, Task } from '../types/task';
+import type { DayPath, PathStep } from '../types/path';
+import { currentIndex, moveStepBy, shouldTick, taskStepFor } from '../lib/path';
+import { newId } from '../lib/id';
 import { PROJECT_COLOR_IDS } from '../types/task';
 import { defaultViewOptions, type Settings, type ThemePreference, type ViewOptions } from '../types/settings';
 import { findLabelByName, normalizeLabelName } from '../lib/labelSearch';
@@ -15,6 +18,13 @@ import {
   editProject,
   editTask,
   emptyTaskDraft,
+  lockPath,
+  markStepDone,
+  newDayPath,
+  passStep,
+  restStep,
+  setPathSteps,
+  typedStep,
   newLabel,
   newProject,
   newTask,
@@ -354,4 +364,92 @@ export async function connectSync(key: string): Promise<void> {
 export function disconnectSync(): void {
   setSyncKey('');
   window.location.reload();
+}
+
+// ── Paths ──────────────────────────────────────────────────────────────────
+
+/** A new path for a date, starting from these tasks, in this order. */
+export function startPath(date: string, from: readonly Task[]): Promise<void> {
+  const steps = from.map((task) => taskStepFor(task, newId()));
+  return repository.savePath(newDayPath(date, steps, Date.now()));
+}
+
+export function addTaskStep(path: DayPath, task: Task): Promise<void> {
+  return editPathSteps(path, [...path.steps, taskStepFor(task, newId())]);
+}
+
+export function addTypedStep(path: DayPath, text: string): Promise<void> {
+  return editPathSteps(path, [...path.steps, typedStep(text)]);
+}
+
+export function addRestStep(path: DayPath, label: string | null, minutes: number | null): Promise<void> {
+  return editPathSteps(path, [...path.steps, restStep(label, minutes)]);
+}
+
+export function moveStep(path: DayPath, id: string, delta: -1 | 1): Promise<void> {
+  return editPathSteps(path, moveStepBy(path.steps, id, delta));
+}
+
+export function removeStep(path: DayPath, id: string): Promise<void> {
+  return editPathSteps(path, path.steps.filter((step) => step.id !== id));
+}
+
+export function editPathSteps(path: DayPath, steps: PathStep[]): Promise<void> {
+  return repository.savePath(setPathSteps(path, steps, Date.now()));
+}
+
+export function lockInPath(path: DayPath): Promise<void> {
+  return repository.savePath(lockPath(path, Date.now()));
+}
+
+/** Only offered while nothing on it has been done — clearing never removes a record. */
+export function clearPath(path: DayPath): Promise<void> {
+  return repository.deletePath(path.date);
+}
+
+/** What Done changed, so Undo can put it back exactly. */
+export interface StepDoneUndo {
+  path: DayPath;
+  task: Task | null;
+}
+
+/**
+ * Done on the step that's up. A task step ticks the real task — once: not
+ * when it's already done, and not when a repeat has already moved past this
+ * day. Both documents are written; the path records the moment.
+ */
+export async function pathStepDone(path: DayPath, tasks: readonly Task[]): Promise<StepDoneUndo> {
+  const now = Date.now();
+  const step = path.steps[currentIndex(path)];
+  const task = step?.kind === 'task' ? tasks.find((t) => t.id === step.taskId) : undefined;
+  const ticks = shouldTick(task, path.date);
+  await Promise.all([
+    repository.savePath(markStepDone(path, now, task?.title ?? null)),
+    ticks ? repository.saveTask(completeTask(task, now, todayStr())) : Promise.resolve(),
+  ]);
+  return { path, task: ticks ? task : null };
+}
+
+/** A mis-tapped Done, put back: the step as it was, and the task as it was. */
+export function undoPathStep(
+  before: StepDoneUndo,
+  currentPath: DayPath,
+  currentTask: Task | undefined,
+): Promise<unknown> {
+  const now = Date.now();
+  return Promise.all([
+    repository.savePath({ ...before.path, version: currentPath.version + 1, updatedAt: now }),
+    before.task
+      ? repository.saveTask({ ...before.task, version: (currentTask ?? before.task).version + 1, updatedAt: now })
+      : Promise.resolve(),
+  ]);
+}
+
+/** "Not now", or Continue past a rest. Records nothing about the step. */
+export function passPathStep(path: DayPath): Promise<void> {
+  return repository.savePath(passStep(path, Date.now()));
+}
+
+export function setFirstMove(task: Task, firstMove: string | null): Promise<void> {
+  return updateTask(task, { firstMove });
 }

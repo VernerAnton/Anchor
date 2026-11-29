@@ -15,16 +15,18 @@ import { isSample } from '../lib/sampleData';
  */
 export async function migrateLocalToCloud(cloud: AnchorRepository): Promise<number> {
   const local = createLocalRepository(LOCAL_USER_ID);
-  const [tasks, projects, labels, settings] = await Promise.all([
+  const [tasks, projects, labels, paths, settings] = await Promise.all([
     local.getTasks(),
     local.getProjects(),
     local.getLabels(),
+    local.getPaths(),
     local.getSettings(),
   ]);
-  const [cloudTasks, cloudProjects, cloudLabels, cloudSettings] = await Promise.all([
+  const [cloudTasks, cloudProjects, cloudLabels, cloudPaths, cloudSettings] = await Promise.all([
     cloud.getTasks(),
     cloud.getProjects(),
     cloud.getLabels(),
+    cloud.getPaths(),
     cloud.getSettings(),
   ]);
 
@@ -48,6 +50,12 @@ export async function migrateLocalToCloud(cloud: AnchorRepository): Promise<numb
   await pushNewer(projects, cloudProjects, (p) => cloud.saveProject(p));
   await pushNewer(labels, cloudLabels, (l) => cloud.saveLabel(l));
   await pushNewer(tasks, cloudTasks, (t) => cloud.saveTask(t));
+  // Paths are keyed by date, not id. A path that only points at sample tasks
+  // still goes up: it's the person's own plan, and its steps keep their titles.
+  const asDoc = (path: (typeof paths)[number]) => ({ ...path, id: path.date });
+  await pushNewer(paths.map(asDoc), cloudPaths.map(asDoc), ({ id: _date, ...path }) =>
+    cloud.savePath(path),
+  );
   if (settings && (cloudSettings === null || cloudSettings.version < settings.version)) {
     await cloud.saveSettings(settings);
   }

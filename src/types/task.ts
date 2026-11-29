@@ -131,6 +131,11 @@ export interface Task {
   dueDate: string | null;
   recurrence: Recurrence | null;
   /**
+   * The smallest physical start — "Open the file and write one sentence".
+   * Written once on the task, shown large when the task comes up on a path.
+   */
+  firstMove: string | null;
+  /**
    * When it happened — the only progress the model stores. Every other state
    * (earlier, today, upcoming) is derived at render time. Nothing stores
    * "missed". Recurring tasks never set this; completion advances `dueDate`.

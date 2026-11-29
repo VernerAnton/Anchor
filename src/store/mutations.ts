@@ -1,4 +1,6 @@
 import type { Label, Project, ProjectColor, Recurrence, Task } from '../types/task';
+import type { DayPath, PathStep, RestStep, TypedStep } from '../types/path';
+import { currentIndex, cursorAfterEdit } from '../lib/pathCursor';
 import { matches, nextOccurrence, recurrenceBase } from '../lib/recurrence';
 import { newId } from '../lib/id';
 import { SCHEMA_VERSION } from './keys';
@@ -22,7 +24,15 @@ function touch<T extends { version: number; updatedAt: number }>(doc: T, now: nu
 /** The fields a person edits. Never progress — that isn't edited, it happens. */
 export type TaskDraft = Pick<
   Task,
-  'title' | 'notes' | 'projectId' | 'parentId' | 'priority' | 'dueDate' | 'recurrence' | 'labelIds'
+  | 'title'
+  | 'notes'
+  | 'projectId'
+  | 'parentId'
+  | 'priority'
+  | 'dueDate'
+  | 'recurrence'
+  | 'labelIds'
+  | 'firstMove'
 >;
 
 export function emptyTaskDraft(): TaskDraft {
@@ -35,6 +45,7 @@ export function emptyTaskDraft(): TaskDraft {
     dueDate: null,
     recurrence: null,
     labelIds: [],
+    firstMove: null,
   };
 }
 
@@ -227,4 +238,64 @@ export function editProject(
   now: number,
 ): Project {
   return touch({ ...project, ...changes }, now);
+}
+
+// ── Paths ──────────────────────────────────────────────────────────────────
+
+export function newDayPath(date: string, steps: PathStep[], now: number): DayPath {
+  return {
+    date,
+    steps,
+    lockedAt: null,
+    cursor: 0,
+    schemaVersion: SCHEMA_VERSION,
+    version: 1,
+    updatedAt: now,
+  };
+}
+
+export function typedStep(text: string): TypedStep {
+  return { kind: 'typed', id: newId(), text, doneAt: null };
+}
+
+export function restStep(label: string | null, minutes: number | null): RestStep {
+  return { kind: 'rest', id: newId(), label, minutes };
+}
+
+/**
+ * Adds, removes or reorders steps — it's your plan, and stays editable after
+ * locking. The cursor follows the step that was up, wherever it went.
+ */
+export function setPathSteps(path: DayPath, steps: PathStep[], now: number): DayPath {
+  return touch({ ...path, steps, cursor: cursorAfterEdit(path, steps) }, now);
+}
+
+/** The deliberate "decided" moment. Locking again keeps the first moment. */
+export function lockPath(path: DayPath, now: number): DayPath {
+  return path.lockedAt === null ? touch({ ...path, lockedAt: now }, now) : path;
+}
+
+/**
+ * The step that's up was done. Its title is refreshed from the task, so the
+ * record says what was actually done that day. A rest step can't be done; the
+ * type has no field for it, and asking is a no-op.
+ */
+export function markStepDone(path: DayPath, now: number, title: string | null = null): DayPath {
+  const index = currentIndex(path);
+  const step = path.steps[index];
+  if (!step || step.kind === 'rest') return path;
+  const doneStep: PathStep =
+    step.kind === 'task' ? { ...step, doneAt: now, title: title ?? step.title } : { ...step, doneAt: now };
+  const steps = path.steps.map((s, i) => (i === index ? doneStep : s));
+  return touch({ ...path, steps, cursor: index + 1 }, now);
+}
+
+/**
+ * "Not now" on a step, or Continue past a rest: the cursor moves on and
+ * nothing at all is written about the step it passed.
+ */
+export function passStep(path: DayPath, now: number): DayPath {
+  const index = currentIndex(path);
+  if (index >= path.steps.length) return path;
+  return touch({ ...path, cursor: index + 1 }, now);
 }
